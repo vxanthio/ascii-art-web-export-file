@@ -1,164 +1,77 @@
-# ASCII Art Web
+# ASCII Art Web - Export File
 
-A Go web app that turns plain text into ASCII-art banners from the browser.
+A Go web application and API that converts plain text into ASCII-art banners and allows users to export the generated output in multiple formats (TXT, HTML, JSON) with correct HTTP headers.
 
-The project is a web version of the classic `ascii-art` terminal exercise. It serves a responsive single-page interface, accepts text plus a banner choice, renders the ASCII result on the server, and returns it to the browser through a JSON API without a full page reload.
+## Features
 
-## Quick Audit Summary
-
-- **Language:** Go
-- **Dependencies:** Go standard library only
-- **Frontend:** HTML, CSS, and browser-native JavaScript
-- **Available banners:** `standard`, `shadow`, `thinkertoy`
-- **Main page:** `GET /`
-- **Main API:** `POST /api/ascii-art`
-- **Legacy form route:** `POST /ascii-art`
-- **Tests:** `go test ./...`
-
-The latest UI uses a high-contrast futuristic console design with live input validation, character and line counts, status feedback, copy/save actions, and responsive desktop/mobile layouts.
+- **ASCII Generation Engine:** Supports `standard`, `shadow`, and `thinkertoy` banner fonts.
+- **Multiple Export Formats:**
+  - **TXT (`.txt`):** Raw ASCII text. Served as `text/plain`.
+  - **HTML (`.html`):** Monospace pre-formatted template. Served as `text/html`.
+  - **JSON (`.json`):** Structured JSON representation with `text`, `banner`, and `ascii` properties. Served as `application/json`.
+- **Auditor-Compliant HTTP Headers:**
+  - `Content-Type`: Set dynamically with character encoding (e.g., `text/plain; charset=utf-8`).
+  - `Content-Length`: Set dynamically to the exact size of the payload body in bytes.
+  - `Content-Disposition`: Set to `attachment; filename="..."` to force browser download.
+- **REST API & Web UI:** Includes a responsive futuristic grid UI with instant format selection and a backend export API.
 
 ## Authors
 
 - nkountou
-- kkourmou
-- spetridou
 
-## Run Locally
+## Quick Start
 
+### 1. Run the Server
+Ensure Go is installed, and run:
 ```bash
 go run .
 ```
-
-Then open:
-
+Visit the application at:
 ```text
 http://localhost:8080
 ```
 
-To use another port:
-
+To configure another port:
 ```bash
 PORT=8081 go run .
 ```
 
-## How To Use
+## How To Export
+1. Enter printable ASCII text in the input box.
+2. Select your desired banner style.
+3. Choose the export format from the dropdown: `.TXT`, `.HTML`, or `.JSON`.
+4. Click **Export**. The file will automatically download to your device with standard user read/write permissions.
 
-1. Open the web page.
-2. Enter printable ASCII text.
-3. Choose one banner: `standard`, `shadow`, or `thinkertoy`.
-4. Click **Generate**.
-5. Copy the result or save it as a `.txt` file.
+## Routes & API Endpoints
 
-Input supports printable ASCII characters and line breaks. The current text limit is `1000` bytes.
-
-## API Example
-
-```bash
-curl -sS http://localhost:8080/api/ascii-art \
-  -H "Content-Type: application/json" \
-  -d '{"text":"HELLO","banner":"standard"}'
-```
-
-Successful response:
-
-```json
-{
-  "result": "..."
-}
-```
-
-Error response:
-
-```json
-{
-  "error": "400 Bad Request: choose a supported banner"
-}
-```
-
-## Routes
-
-| Method | Path | Purpose |
+| Method | Path | Format / Purpose |
 | --- | --- | --- |
 | `GET` | `/` | Renders the main web interface. |
-| `POST` | `/api/ascii-art` | Accepts JSON and returns generated ASCII art. |
-| `POST` | `/ascii-art` | Backward-compatible form route. |
-| `GET` | `/static/app.css` | Serves the stylesheet from an allowlist. |
-| `GET` | `/static/app.js` | Serves the frontend script from an allowlist. |
+| `POST` | `/api/ascii-art` | Generates ASCII art and returns it in JSON. |
+| `POST` | `/export` | Serves export file via form POST. |
+| `GET` | `/export` | Serves export file via query parameters. |
+| `GET` | `/static/*` | Serves stylesheets and scripts. |
 
-Unknown routes return `404 Not Found`.
-
-## Validation And Errors
-
-The server validates requests before rendering:
-
-| Case | Status |
-| --- | --- |
-| Valid text and banner | `200 OK` |
-| Empty text | `400 Bad Request` |
-| Unsupported character | `400 Bad Request` |
-| Invalid banner | `400 Bad Request` |
-| JSON body too large | `413 Payload Too Large` |
-| Wrong JSON content type | `415 Unsupported Media Type` |
-| Wrong HTTP method | `405 Method Not Allowed` |
-| Missing route or asset | `404 Not Found` |
-| Server-side render/generation failure | `500 Internal Server Error` |
-
-## Security And Reliability
-
-- Uses only Go standard-library HTTP handlers.
-- Limits request body size to reduce abuse.
-- Allows only known banner names before loading banner files.
-- Rejects unknown JSON fields.
-- Requires `Content-Type: application/json` for the API.
-- Serves static files from a strict allowlist.
-- Adds browser security headers: CSP, `nosniff`, frame blocking, referrer policy, and permissions policy.
-- Configures HTTP server read, write, idle, and header timeouts.
-- Caches parsed banner fonts after first load.
-
-## Project Structure
-
-```text
-.
-|-- main.go
-|-- templates/index.html
-|-- static/app.css
-|-- static/app.js
-|-- ascii-style/
-|   |-- standard.txt
-|   |-- shadow.txt
-|   `-- thinkertoy.txt
-`-- internal/
-    |-- args/
-    |-- ascii/
-    |-- handlers/
-    |-- parser/
-    `-- renderer/
+### API Curl Example (Direct File Download)
+```bash
+curl -i -X POST -d "text=HELLO&banner=standard&format=json" http://localhost:8080/export
 ```
 
-## Tests
+Response Headers:
+```http
+HTTP/1.1 200 OK
+Content-Disposition: attachment; filename="ascii-art-standard.json"
+Content-Length: 337
+Content-Type: application/json; charset=utf-8
+```
 
-Run the full Go test suite:
+## Security & Best Practices
+- **No Third-Party Packages:** The project compiles using only the Go standard library.
+- **Security Headers:** Hardened with CSP, Content-Type Options (`nosniff`), X-Frame-Options (`DENY`), and Referrer Policy.
+- **Request Limiting:** Maximum body and text payload length checks are enforced.
 
+## Development & Tests
+Run tests inside WSL or standard Go environment:
 ```bash
 go test ./...
 ```
-
-Run the small API smoke script:
-
-```bash
-bash api_test.sh
-```
-
-Auditor sample inputs and expected outputs are kept in [auditors_tests.md](auditors_tests.md).
-
-## Auditor Checklist
-
-- The app runs with `go run .`.
-- The main page loads at `http://localhost:8080`.
-- The browser can generate ASCII art without crashing.
-- All three banners work: `standard`, `shadow`, `thinkertoy`.
-- Invalid input returns clear errors instead of panics.
-- Unknown routes return `404`.
-- The API route works with JSON.
-- The code uses standard Go packages only.
-- Tests exist for parsing, rendering, handlers, args, and ASCII generation.
